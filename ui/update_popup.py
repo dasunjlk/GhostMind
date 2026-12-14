@@ -127,10 +127,10 @@ class UpdatePopup(QDialog):
 
         if not self._locked and self._check.days_left > 0:
             grace = QLabel(
-                f"Update recommended. You can keep using this version for "
-                f"{self._check.days_left} more day"
-                f"{'s' if self._check.days_left != 1 else ''}."
+                "A newer version is available with the latest fixes and improvements. "
+                "Update whenever you're ready."
             )
+            grace.setWordWrap(True)
             grace.setStyleSheet("color:#CCCCCC;font-size:12px;")
             root.addWidget(grace)
         elif self._locked:
