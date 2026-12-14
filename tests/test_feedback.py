@@ -35,11 +35,21 @@ def channel_on(monkeypatch):
 
 @pytest.fixture
 def captures(monkeypatch):
-    """Record capture_event calls; each returns a fake event id."""
+    """Record feedback envelopes sent through the Sentry client transport."""
     events: list[dict] = []
     import sentry_sdk
 
-    monkeypatch.setattr(sentry_sdk, "capture_event", lambda event: (events.append(event), "event-id-1")[1])
+    class _FakeTransport:
+        def capture_envelope(self, envelope):
+            for item in envelope.items:
+                if item.type == "feedback":
+                    raw = item.payload.bytes if hasattr(item.payload, "bytes") else item.payload
+                    events.append(json.loads(raw.decode("utf-8")))
+
+    class _FakeClient:
+        transport = _FakeTransport()
+
+    monkeypatch.setattr(sentry_sdk, "get_client", lambda: _FakeClient())
     return events
 
 
@@ -124,10 +134,17 @@ class TestSubmit:
     def test_send_failure_parks_payload_in_outbox(self, channel_on, monkeypatch, tmp_path):
         import sentry_sdk
 
-        def _boom(event):
-            raise ConnectionError("offline")
+        class _BoomTransport:
+            def capture_envelope(self, _envelope):
+                raise ConnectionError("offline")
 
-        monkeypatch.setattr(sentry_sdk, "capture_event", _boom)
+        class _BoomClient:
+            transport = _BoomTransport()
+
+            def get_integration(self, _cls):
+                return None
+
+        monkeypatch.setattr(sentry_sdk, "get_client", lambda: _BoomClient())
         payload = feedback.build_payload("bug", 2, "crashed", "")
 
         ok, msg = feedback.submit_feedback(payload, data_dir=tmp_path)
@@ -141,7 +158,10 @@ class TestSubmit:
     def test_dropped_event_parks_payload_in_outbox(self, channel_on, monkeypatch, tmp_path):
         import sentry_sdk
 
-        monkeypatch.setattr(sentry_sdk, "capture_event", lambda event: None)
+        class _NoTransportClient:
+            transport = None
+
+        monkeypatch.setattr(sentry_sdk, "get_client", lambda: _NoTransportClient())
         payload = feedback.build_payload("other", None, "hm", "")
 
         ok, _msg = feedback.submit_feedback(payload, data_dir=tmp_path)
@@ -165,8 +185,11 @@ class TestOutbox:
     def test_flush_keeps_unsent(self, channel_on, monkeypatch, tmp_path):
         import sentry_sdk
 
+        class _NoTransportClient:
+            transport = None
+
         feedback._append_outbox(feedback.build_payload("bug", None, "stay", ""), tmp_path)
-        monkeypatch.setattr(sentry_sdk, "capture_event", lambda event: None)
+        monkeypatch.setattr(sentry_sdk, "get_client", lambda: _NoTransportClient())
 
         sent = feedback.flush_outbox(tmp_path)
 
