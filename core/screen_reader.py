@@ -156,11 +156,20 @@ def capture_screen(monitor_id: int) -> Image.Image:
         return img
 
 
-def _preprocess_for_ocr(img: Image.Image) -> Image.Image:
-    if cv2 is None:
+def _upscale_for_ocr(img: Image.Image, max_dim: int = 3840) -> Image.Image:
+    """2x Lanczos upscale for small/colored quiz text, guarded on large monitors."""
+    if max(img.width, img.height) > max_dim:
         return img
+    resample = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.LANCZOS)
+    return img.resize((img.width * 2, img.height * 2), resample)
+
+
+def _preprocess_for_ocr(img: Image.Image) -> Image.Image:
+    work = _upscale_for_ocr(img)
+    if cv2 is None:
+        return work
     try:
-        arr = np.array(img)
+        arr = np.array(work)
         gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
         gray = cv2.GaussianBlur(gray, (3, 3), 0)
         thr = cv2.adaptiveThreshold(
@@ -169,7 +178,7 @@ def _preprocess_for_ocr(img: Image.Image) -> Image.Image:
         return Image.fromarray(thr)
     except Exception as e:
         logger.debug("OCR preprocess skipped: %s", e)
-        return img
+        return work
 
 
 def extract_text(image: Image.Image, preprocess: bool = True) -> str:
