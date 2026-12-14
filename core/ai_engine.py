@@ -596,6 +596,21 @@ def discover_models(
     return True, f"Connected to {host} — {len(ids)} models available.", ids
 
 
+def build_vision_user_message(image_b64: str, prompt_text: str = "") -> List[Dict[str, object]]:
+    """Build an OpenAI-compatible multimodal user message with a base64 PNG."""
+    text = prompt_text.strip() or (
+        "Read all questions and options from this screenshot and answer every one "
+        "in screen order using `1. B) Option text` format."
+    )
+    return [
+        {"type": "text", "text": text},
+        {
+            "type": "image_url",
+            "image_url": {"url": f"data:image/png;base64,{image_b64}"},
+        },
+    ]
+
+
 def get_token_limit_for_context(
     context_type: str,
     content: str,

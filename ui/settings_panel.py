@@ -231,9 +231,17 @@ class SettingsPanel(QWidget):
         )
         self._check_btn.clicked.connect(lambda: self._on_check_models())
 
+        self._vision_enabled = QComboBox()
+        self._vision_enabled.addItems(["off", "on"])
+        self._vision_enabled.setToolTip(
+            "Send screenshots directly to your selected vision-capable model "
+            "(images are sent to the provider instead of local OCR)."
+        )
+
         form_api.addRow("Base URL:", self._api_base_url)
         form_api.addRow("API Key:", self._api_key)
         form_api.addRow("Model:", self._ai_model)
+        form_api.addRow("Vision Mode:", self._vision_enabled)
         status_row = QHBoxLayout()
         status_row.addWidget(self._key_status, 1)
         status_row.addWidget(self._clear_key_btn)
@@ -505,6 +513,7 @@ class SettingsPanel(QWidget):
 
         # Click-through & Subtitles
         self._click_through.setCurrentText("on" if self._data.get("click_through") else "off")
+        self._vision_enabled.setCurrentText("on" if self._data.get("vision_enabled") else "off")
         self._subtitles_startup.setCurrentText("yes" if self._data.get("subtitles_enabled", True) else "no")
 
         # Audio
@@ -586,6 +595,7 @@ class SettingsPanel(QWidget):
             "auto_scan_interval_sec": int(self._scan_interval.value()),
             "opacity": self._opacity.value() / 100.0,
             "click_through": self._click_through.currentText() == "on",
+            "vision_enabled": self._vision_enabled.currentText() == "on",
             "subtitles_enabled": self._subtitles_startup.currentText() == "yes",
             "session_type": self._session_type.currentData() or "meeting",
             "capture_mic": self._cap_mic.currentText() == "yes",
