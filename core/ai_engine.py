@@ -17,6 +17,8 @@ from urllib.parse import urlparse
 from dotenv import load_dotenv
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
 
+from core.screen_focus import count_complete_mcqs
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -158,6 +160,9 @@ def _count_inline_mcq_options(content: str) -> int:
 
 
 def _classify_screen_text(content: str) -> str:
+    if count_complete_mcqs(content.splitlines()) >= 2:
+        return "quiz_sheet"
+
     c = content.lower()
 
     # Unambiguous quiz wording wins over other cues.
@@ -197,6 +202,14 @@ _QUESTION_QUOTE_INSTRUCTION = (
 
 
 def _screen_system_addon(kind: str) -> str:
+    if kind == "quiz_sheet":
+        return (
+            " The screen contains multiple numbered questions. Answer EVERY question "
+            "on the screen. Format: `1. B) Option text` — one line per question in "
+            "screen order, each with the option letter and a reason of at most 12 "
+            "words. No preamble, no closing remarks. "
+            "Answer from the current screen text only; ignore earlier conversation."
+        )
     if kind == "quiz_mcq":
         return (
             _QUESTION_QUOTE_INSTRUCTION
@@ -597,6 +610,9 @@ def get_token_limit_for_context(
         base = 350
     else:
         kind = _classify_screen_text(content)
+        if kind == "quiz_sheet":
+            n_mcqs = count_complete_mcqs(content.splitlines())
+            return min(2048, 120 + 60 * n_mcqs)
         if kind == "quiz_mcq":
             base = 450
         elif context_type in ("lecture_notes", "lecture_audio", "meeting_summary"):
