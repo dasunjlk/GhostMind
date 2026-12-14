@@ -35,11 +35,21 @@ def channel_on(monkeypatch):
 
 @pytest.fixture
 def captures(monkeypatch):
-    """Record capture_event calls; each returns a fake event id."""
+    """Record feedback envelopes sent through the Sentry client transport."""
     events: list[dict] = []
     import sentry_sdk
 
-    monkeypatch.setattr(sentry_sdk, "capture_event", lambda event: (events.append(event), "event-id-1")[1])
+    class _FakeTransport:
+        def capture_envelope(self, envelope):
+            for item in envelope.items:
+                if item.type == "feedback":
+                    raw = item.payload.bytes if hasattr(item.payload, "bytes") else item.payload
+                    events.append(json.loads(raw.decode("utf-8")))
+
+    class _FakeClient:
+        transport = _FakeTransport()
+
+    monkeypatch.setattr(sentry_sdk, "get_client", lambda: _FakeClient())
     return events
 
 

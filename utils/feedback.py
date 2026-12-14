@@ -14,16 +14,17 @@ Privacy rules, mirroring utils/error_reporter.py:
 - Send failures park the payload in a local outbox (JSONL in the app data
   dir) that is flushed best-effort on the next launch.
 
-The installed sentry-sdk has no dedicated feedback API, so the payload goes
-out as a Sentry feedback event (`type: "feedback"` + `contexts.feedback`,
-the documented ingest format) via capture_event. The C13 manual QA item
-verifies arrival in the Sentry User Feedback dashboard.
+Probe (2026-12-14): `hasattr(sentry_sdk, "capture_feedback")` is False on both
+2.72.0 and 3.1.0. Delivery uses Path B: a dedicated `Envelope` containing an
+`Item(type="feedback")` with `contexts.feedback`, submitted via
+`sentry_sdk.get_client().transport.capture_envelope(envelope)`.
 """
 from __future__ import annotations
 
 import json
 import logging
 import platform
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -102,11 +103,19 @@ def build_payload(
 
 
 def _send_event(payload: Dict[str, Any]) -> bool:
-    """Transmit one payload as a Sentry feedback event. Never raises."""
+    """Transmit one payload as a Sentry feedback envelope item. Never raises."""
     import sentry_sdk
+    from sentry_sdk.envelope import Envelope, Item
+
+    client = sentry_sdk.get_client()
+    transport = getattr(client, "transport", None)
+    if transport is None or not hasattr(transport, "capture_envelope"):
+        return False
 
     contact = str(payload.get("contact") or "")
+    event_id = uuid.uuid4().hex
     event: Dict[str, Any] = {
+        "event_id": event_id,
         "type": "feedback",
         "level": "info",
         "contexts": {
@@ -125,8 +134,16 @@ def _send_event(payload: Dict[str, Any]) -> bool:
         },
         "tags": {"feedback_type": str(payload.get("type") or "other")},
     }
-    event_id = sentry_sdk.capture_event(event)
-    return bool(event_id)
+    envelope = Envelope(headers={"event_id": event_id})
+    envelope.add_item(
+        Item(
+            type="feedback",
+            payload=json.dumps(event).encode("utf-8"),
+            content_type="application/json",
+        )
+    )
+    transport.capture_envelope(envelope)
+    return True
 
 
 def submit_feedback(
