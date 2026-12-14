@@ -43,6 +43,9 @@ _OPTION_LINE_RE = re.compile(
     r"^\s*(?:[\(\[]?([a-dA-D])[\)\].:]|([0-9]{1,2})[\.\)])\s+(\S.*)$"
 )
 _INLINE_OPTION_RE = re.compile(r"(?:^|[\s;])[\(\[]?([a-dA-D])[\)\].:]\s+\S")
+_NUMBERED_STEM_RE = re.compile(r"^\s*\d{1,2}[\.\)]\s+\S")
+_ANSWER_MARKER_ONLY_RE = re.compile(r"^\s*[✓✔✗×]+\s*$")
+_ANSWER_MARKER_PREFIX_RE = re.compile(r"^\s*[✓✔✗×]+\s+")
 _TIME_RE = re.compile(
     r"^\s*(?:at\s+)?"
     r"(?:\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?)"
@@ -178,7 +181,10 @@ def _clean_line(line: str) -> Optional[str]:
     stripped = line.strip()
     if not stripped:
         return ""
-    if _is_short_junk(stripped) or _is_timestamp_or_date(stripped):
+    if _ANSWER_MARKER_ONLY_RE.match(stripped):
+        return None
+    stripped = _ANSWER_MARKER_PREFIX_RE.sub("", stripped).strip()
+    if not stripped or _is_short_junk(stripped) or _is_timestamp_or_date(stripped):
         return None
 
     cleaned = _URL_RE.sub("", stripped)
@@ -224,16 +230,44 @@ def _block_ranges(lines: List[str]) -> List[Tuple[int, int]]:
     return ranges
 
 
+def _is_valid_option_line(line: str) -> bool:
+    match = _OPTION_LINE_RE.match(line.strip())
+    if not match:
+        return False
+    text = match.group(3).strip()
+    return bool(text and len(text) <= 120 and not text.endswith("?"))
+
+
 def _count_option_lines(lines: List[str]) -> int:
-    count = 0
+    return sum(1 for line in lines if _is_valid_option_line(line))
+
+
+def count_complete_mcqs(lines: List[str]) -> int:
+    """Count complete MCQs (question stem + >= 2 option lines) in cleaned lines."""
+    total = 0
+    has_stem = False
+    opt_count = 0
+
     for line in lines:
-        match = _OPTION_LINE_RE.match(line.strip())
-        if not match:
+        stripped = line.strip()
+        if not stripped:
             continue
-        text = match.group(3).strip()
-        if text and len(text) <= 120 and not text.endswith("?"):
-            count += 1
-    return count
+        if _is_valid_option_line(stripped):
+            opt_count += 1
+            continue
+        inline_opts = _count_inline_options(stripped)
+        if inline_opts >= 3:
+            opt_count += inline_opts
+            continue
+        if _looks_like_question(stripped) or _NUMBERED_STEM_RE.match(stripped):
+            if has_stem and opt_count >= 2:
+                total += 1
+                opt_count = 0
+            has_stem = True
+
+    if has_stem and opt_count >= 2:
+        total += 1
+    return total
 
 
 def _count_inline_options(text: str) -> int:
@@ -269,11 +303,37 @@ def _score_block(lines: List[str]) -> int:
     return score
 
 
-def _select_region(lines: List[str], ranges: List[Tuple[int, int]]) -> str:
-    scored = [(_score_block(lines[start : end + 1]), index) for index, (start, end) in enumerate(ranges)]
-    best_score, best_index = max(scored, key=lambda item: (item[0], -item[1]))
-    if best_score <= 0:
-        return "\n".join(lines).strip()
+def _find_topmost_mcq_index(
+    lines: List[str], ranges: List[Tuple[int, int]]
+) -> Optional[int]:
+    """Return the index of the topmost block that forms a complete MCQ."""
+    for index, (start, end) in enumerate(ranges):
+        block = lines[start : end + 1]
+        text = "\n".join(block)
+        if _looks_like_question(text) and _looks_like_options(block):
+            return index
+        if (
+            _looks_like_question(text)
+            and index + 1 < len(ranges)
+            and _looks_like_options(lines[ranges[index + 1][0] : ranges[index + 1][1] + 1])
+        ):
+            return index
+    return None
+
+
+def _select_region(
+    lines: List[str],
+    ranges: List[Tuple[int, int]],
+    prefer_topmost_mcq: bool = False,
+) -> str:
+    best_index: Optional[int] = None
+    if prefer_topmost_mcq:
+        best_index = _find_topmost_mcq_index(lines, ranges)
+    if best_index is None:
+        scored = [(_score_block(lines[start : end + 1]), index) for index, (start, end) in enumerate(ranges)]
+        best_score, best_index = max(scored, key=lambda item: (item[0], -item[1]))
+        if best_score <= 0:
+            return "\n".join(lines).strip()
 
     start, end = ranges[best_index]
     chosen = lines[start : end + 1]
@@ -311,10 +371,13 @@ def isolate_screen_text(raw: str) -> str:
         cleaned = "\n".join(cleaned_lines).strip()
         if not cleaned:
             return raw.strip()
+        mcq_count = count_complete_mcqs(cleaned_lines)
+        if mcq_count >= 2:
+            return cleaned
         ranges = _block_ranges(cleaned_lines)
         if not ranges:
             return cleaned
-        return _select_region(cleaned_lines, ranges)
+        return _select_region(cleaned_lines, ranges, prefer_topmost_mcq=(mcq_count == 1))
     except Exception:
         # This is an accuracy feature, not a reason to lose the screen.
         return raw.strip()
