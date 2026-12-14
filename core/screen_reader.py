@@ -156,6 +156,17 @@ def capture_screen(monitor_id: int) -> Image.Image:
         return img
 
 
+def capture_screen_png_b64(monitor_id: int) -> str:
+    """Capture a monitor and return its PNG bytes as a base64-encoded string."""
+    import base64
+    import io
+
+    img = capture_screen(monitor_id)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 def _upscale_for_ocr(img: Image.Image, max_dim: int = 3840) -> Image.Image:
     """2x Lanczos upscale for small/colored quiz text, guarded on large monitors."""
     if max(img.width, img.height) > max_dim:
