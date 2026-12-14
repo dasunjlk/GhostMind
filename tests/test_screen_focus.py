@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication
 
 import core.screen_reader as screen_reader
 from core.ai_engine import _classify_screen_text
-from core.screen_focus import isolate_screen_text
+from core.screen_focus import count_complete_mcqs, isolate_screen_text
 from core.screen_reader import ScreenScanWorker
 
 NOISY_PAGE = """https://campus.example.edu/course/123
@@ -264,3 +264,117 @@ class TestScreenScanWorker:
         worker.run()
 
         assert _classify_screen_text(details[0]["combined_text"]) == "quiz_mcq"
+
+
+SEVEN_QUESTION_QUIZ = """1. Which mineral is the softest on the Mohs scale?
+A) Quartz
+B) Talc
+C) Diamond
+
+2. What type of water has high mineral content?
+A) Distilled water
+B) Hard water
+C) Soft water
+
+3. Which woodwind instrument has no reed?
+A) Clarinet
+B) Flute
+C) Oboe
+
+4. What does H2O represent?
+A) Chemical formula
+B) Atomic weight
+C) Boiling point
+
+5. Force per unit area is known as?
+A) Energy
+B) Pressure
+C) Momentum
+
+6. Which planet is hottest in the solar system?
+A) Mercury
+B) Venus
+C) Mars
+
+7. Who sang 'Paint It Black'?
+A) The Beatles
+B) Rolling Stones
+C) The Doors
+"""
+
+
+class TestQuizSheetDetection:
+    def test_count_complete_mcqs_zero_one_two_seven(self):
+        assert count_complete_mcqs(["Just a plain paragraph."]) == 0
+        assert count_complete_mcqs(["What is 2+2?"]) == 0
+        assert (
+            count_complete_mcqs(
+                ["What is 2+2?", "A) 3", "B) 4", "C) 5"]
+            )
+            == 1
+        )
+        assert (
+            count_complete_mcqs(
+                [
+                    "1. First?",
+                    "A) One",
+                    "B) Two",
+                    "2. Second?",
+                    "A) Three",
+                    "B) Four",
+                ]
+            )
+            == 2
+        )
+        assert count_complete_mcqs(SEVEN_QUESTION_QUIZ.splitlines()) == 7
+
+    def test_seven_question_quiz_keeps_all_questions_and_options(self):
+        isolated = isolate_screen_text(SEVEN_QUESTION_QUIZ)
+
+        for i in range(1, 8):
+            assert f"{i}." in isolated
+        for expected in (
+            "B) Talc",
+            "B) Hard water",
+            "B) Flute",
+            "A) Chemical formula",
+            "B) Pressure",
+            "B) Venus",
+            "B) Rolling Stones",
+        ):
+            assert expected in isolated
+
+    def test_single_mcq_prefers_topmost_over_higher_scoring_noise(self):
+        page = (
+            "Which mineral is softest?\n"
+            "A) Quartz\n"
+            "B) Talc\n\n"
+            "Wait? Why? How? What? Which of the following?\n"
+            "Just a long commentary block with no options."
+        )
+        isolated = isolate_screen_text(page)
+        assert "Which mineral is softest?" in isolated
+        assert "B) Talc" in isolated
+
+    def test_answer_state_junk_lines_dropped_and_prefixes_stripped(self):
+        page = (
+            "✓\n"
+            "✗\n"
+            "✔\n"
+            "1. Which mineral is softest?\n"
+            "✗ A) Quartz\n"
+            "✓ B) Talc\n"
+            "C) Diamond\n"
+        )
+        isolated = isolate_screen_text(page)
+        assert "✓" not in isolated
+        assert "✗" not in isolated
+        assert "✔" not in isolated
+        assert "A) Quartz" in isolated
+        assert "B) Talc" in isolated
+        assert "C) Diamond" in isolated
+
+    def test_safe_fallbacks_preserved(self):
+        assert isolate_screen_text("") == ""
+        assert isolate_screen_text("✓\n✗") == "✓\n✗"
+
