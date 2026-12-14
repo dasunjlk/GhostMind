@@ -127,6 +127,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "scan_mode": "manual",
     "auto_scan_interval_sec": 30,
     "opacity": 0.92,
+    "vision_enabled": False,
     # UI text size (Preferences tab; 9-24 pt)
     "font_size": 13,
     "click_through": False,
