@@ -62,21 +62,19 @@ Everything ships inside the installer, so there is nothing else to download
 or install. Uninstalling keeps your settings and keys
 (`%LOCALAPPDATA%\GhostMind\data`), so reinstalling preserves your setup.
 
-| | |
-|---|---|
-| **Requirements**: Windows 10/11 (64-bit) · an API key from any OpenAI-compatible provider · internet for AI answers · ~250 MB disk space. **Nothing else** - the OCR engine ships inside the installer. | |
+**Requirements**: Windows 10/11 (64-bit) · an API key from any OpenAI-compatible provider · internet for AI answers · ~250 MB disk space. **Nothing else** - the OCR engine ships inside the installer.
 
-### Guided Tour
+### 1. Guided Tour
 
 The first launch starts a **step-by-step tour** with a spotlight: each banner highlights one control, and only that control is clickable while the rest of the app dims. It covers the home screen, every settings tab (the API tab gets the deepest coverage), and the home-screen features - finishing with a **Done** button on the last step.
 
-| | |
-|---|---|
-| The first run cannot be skipped, so nobody accidentally misses it - and it can be replayed anytime from **Settings → About → Replay tutorial**.<br><br>**Availability**: the tour starts automatically on first launch and can be replayed from Settings → About at any time. | <img src="assets/docs/screenshots/tutorial.png" width="300"> |
+<p align="center">
+  <img src="assets/docs/screenshots/tutorial.png" width="300"> 
+</p>
+The first run cannot be skipped, so nobody accidentally misses it - and it can be replayed anytime from **Settings → About → Replay tutorial**.<br><br>**Availability**: the tour starts automatically on first launch and can be replayed from Settings → About at any time. 
 
 
-
-### Choose your AI provider
+### 2. Choose your AI provider
 
 GhostMind speaks the OpenAI-compatible API, so most AI services work by entering three things in **Settings → API**:<br><br>
 1. **Base URL** - your provider's API address
@@ -97,11 +95,13 @@ GhostMind speaks the OpenAI-compatible API, so most AI services work by entering
 If something is wrong, GhostMind tells you **exactly** what: key rejected,
 unreachable host, out of credit, or an unknown model - never a generic error.
 
-### Asking GhostMind
+### 3. Asking GhostMind
 
-| | |
-|---|---|
-| ⚡ **Scan** (or `Ctrl+Shift+S`): reads the screen, isolates the actual question from page noise, and answers it.<br><br>**Ask box** (or `Ctrl+Shift+Q`): type any question and press Enter - no scanning needed.<br><br>Questions **queue up**: ask several in a row and each gets its own answer, in order.<br><br> | <img src="assets/docs/screenshots/overlay-home.jpg" width="300"> |
+<p align="center">
+  <img src="assets/docs/screenshots/overlay-home.jpg" width="300">
+</p>  
+⚡ **Scan** (or `Ctrl+Shift+S`): reads the screen, isolates the actual question from page noise, and answers it.<br><br>**Ask box** (or `Ctrl+Shift+Q`): type any question and press Enter - no scanning needed.<br><br>Questions **queue up**: ask several in a row and each gets its own answer, in order.
+
 
 **Session memory**: follow-ups remember what you already asked. **Clear** (`Ctrl+Shift+C`) wipes the answers and the memory; closing the app wipes everything.
 
@@ -118,22 +118,24 @@ Global hotkeys (all remappable in **Settings → Shortcuts**):
 Click-through mode lets mouse clicks pass through the overlay entirely - a
 banner and the tray menu always remain to switch it back off.
 
-### Feedback
+### 4. Feedback
 
-| | |
-|---|---|
-| **Settings → Feedback** (or tray → **Send feedback…**): pick what it is, rate the app, add details, and send.<br><br>It is anonymous and scrubbed with the same rules as error reports - with an optional email only if you want a reply.<br><br>If anonymous reporting is disabled, the tab hands you copy-ready text for a GitHub issue instead. | <img src="assets/docs/screenshots/feedback.jpg" width="300"> |
+<p align="center">
+  <img src="assets/docs/screenshots/feedback.jpg" width="300">
+</p>
+**Settings → Feedback** (or tray → **Send feedback…**): pick what it is, rate the app, add details, and send.<br><br>It is anonymous and scrubbed with the same rules as error reports - with an optional email only if you want a reply.<br><br>If anonymous reporting is disabled, the tab hands you copy-ready text for a GitHub issue instead.
 
-### Updates
+### 5. Updates
 
-| | |
-|---|---|
-| A small **banner** appears inside the app when a new version exists - *What's New* shows plain-language bullets, never markdown soup.<br><br>Once you have been notified, the new installer **downloads itself in the background** into the app's own data folder, SHA-256 verified - then the banner becomes **Restart & install**: one click.<br><br>A 5-day grace period with snoozes keeps you in control; a machine that is fully offline is never locked out. | <img src="assets/docs/screenshots/whatsnew.png" width="300"> |
+<p align="center">
+  <img src="assets/docs/screenshots/whatsnew.png" width="300">
+</p>
+A small **banner** appears inside the app when a new version exists - *What's New* shows plain-language bullets, never markdown soup.<br><br>Once you have been notified, the new installer **downloads itself in the background** into the app's own data folder, SHA-256 verified - then the banner becomes **Restart & install**: one click.<br><br>A 5-day grace period with snoozes keeps you in control; a machine that is fully offline is never locked out.
 
 QA/testing hooks (dev only): `GHOSTMIND_UPDATE_URL`, `GHOSTMIND_FORCE_UPDATE=1`,
 `GHOSTMIND_GRACE_DAYS=0`, `GHOSTMIND_TESSERACT_DIR`.
 
-### Settings at a glance
+### 6. Settings at a glance
 
 - **General**: monitor selection, scan mode (manual/auto) + interval, opacity, click-through
 - **Shortcuts**: all hotkeys, remappable
