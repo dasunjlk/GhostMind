@@ -182,7 +182,7 @@ Optional fonts: place **JetBrains Mono**, **Inter**, or **DM Sans** under
 The application is a PyQt6 overlay with a provider-agnostic AI core:
 
 <p align="center">
-  <img src="assets/docs/architecture.jpg" alt="GhostMind architecture — interface, application core, platform services" width="100%">
+  <img src="assets/GhostMind_Architecture.png" alt="GhostMind architecture — UI & stealth, core & capture, external & storage" width="100%">
 </p>
 
 **Interface** (`ui/`): the overlay window, answer panel with its question
