@@ -40,7 +40,7 @@ from core.audio_listener import AudioListener, has_microphone
 from core.question_detect import is_question
 from core.screen_reader import configure_tesseract_path
 from ui.overlay_window import OverlayWindow
-from utils import app_paths, error_reporter, feedback, updater
+from utils import app_paths, error_reporter, feedback, install_tracker, updater
 from utils.hotkey_manager import HotkeyManager
 from version import __version__
 
@@ -962,6 +962,7 @@ def main() -> int:
     # Anonymous error reporting (Sentry). No-op until a DSN is configured;
     # fully disabled by GHOSTMIND_NO_TELEMETRY=1.
     error_reporter.install(DATA_DIR)
+    install_tracker.ping_if_needed_async(DATA_DIR)
 
     # Default UI font: prefer the branded faces when installed, else Segoe UI.
     # (Individual widgets may still set their own; this is the app-wide base.)
