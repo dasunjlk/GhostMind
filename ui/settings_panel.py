@@ -53,6 +53,11 @@ class _ApiTestSignals(QObject):
     finished = pyqtSignal(bool, str, list)
 
 
+class _UpdateCheckSignals(QObject):
+    # (UpdateCheck or None, error_message)
+    finished = pyqtSignal(object, str)
+
+
 class SettingsPanel(QWidget):
     saved = pyqtSignal(dict)
     opacity_preview = pyqtSignal(float)
@@ -226,9 +231,17 @@ class SettingsPanel(QWidget):
         )
         self._check_btn.clicked.connect(lambda: self._on_check_models())
 
+        self._vision_enabled = QComboBox()
+        self._vision_enabled.addItems(["off", "on"])
+        self._vision_enabled.setToolTip(
+            "Send screenshots directly to your selected vision-capable model "
+            "(images are sent to the provider instead of local OCR)."
+        )
+
         form_api.addRow("Base URL:", self._api_base_url)
         form_api.addRow("API Key:", self._api_key)
         form_api.addRow("Model:", self._ai_model)
+        form_api.addRow("Vision Mode:", self._vision_enabled)
         status_row = QHBoxLayout()
         status_row.addWidget(self._key_status, 1)
         status_row.addWidget(self._clear_key_btn)
@@ -293,6 +306,45 @@ class SettingsPanel(QWidget):
         about_lay.addSpacing(6)
         about_lay.addWidget(link_btn)
         about_lay.addWidget(replay_btn)
+
+        # C6 (v1.2.0): manual update check + conditional Update Now button.
+        self._latest_update_check: Optional[Any] = None
+        self._update_check_signals = _UpdateCheckSignals(self)
+        self._update_check_signals.finished.connect(self._on_update_check_done)
+
+        update_row = QHBoxLayout()
+        update_row.setSpacing(8)
+        self._check_update_btn = QPushButton("Check Update")
+        self._check_update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._check_update_btn.setStyleSheet(
+            "QPushButton{background:#1A1A1A;color:#00FF88;border:1px solid #333333;"
+            "padding:7px 12px;border-radius:4px;font-size:11.5px;}"
+            "QPushButton:hover{background:#222222;border-color:#00FF88;}"
+            "QPushButton:disabled{color:#666666;border-color:#262626;}"
+        )
+        self._check_update_btn.clicked.connect(self._on_check_update_clicked)
+
+        self._update_now_btn = QPushButton("Update Now")
+        self._update_now_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._update_now_btn.setStyleSheet(
+            "QPushButton{background:#00FF88;color:#0A0A0A;border:none;"
+            "padding:7px 14px;font-weight:bold;border-radius:4px;font-size:11.5px;}"
+            "QPushButton:hover{background:#33FFAA;}"
+        )
+        self._update_now_btn.setVisible(False)
+        self._update_now_btn.clicked.connect(self._on_update_now_clicked)
+
+        update_row.addWidget(self._check_update_btn)
+        update_row.addWidget(self._update_now_btn)
+        update_row.addStretch(1)
+
+        self._update_status_label = QLabel("")
+        self._update_status_label.setWordWrap(True)
+        self._update_status_label.setStyleSheet("color:#888888;font-size:11px;")
+
+        about_lay.addSpacing(4)
+        about_lay.addLayout(update_row)
+        about_lay.addWidget(self._update_status_label)
         about_lay.addStretch(1)
 
         # 6. Preferences Tab (appearance & future personalization options)
@@ -461,6 +513,7 @@ class SettingsPanel(QWidget):
 
         # Click-through & Subtitles
         self._click_through.setCurrentText("on" if self._data.get("click_through") else "off")
+        self._vision_enabled.setCurrentText("on" if self._data.get("vision_enabled") else "off")
         self._subtitles_startup.setCurrentText("yes" if self._data.get("subtitles_enabled", True) else "no")
 
         # Audio
@@ -542,6 +595,7 @@ class SettingsPanel(QWidget):
             "auto_scan_interval_sec": int(self._scan_interval.value()),
             "opacity": self._opacity.value() / 100.0,
             "click_through": self._click_through.currentText() == "on",
+            "vision_enabled": self._vision_enabled.currentText() == "on",
             "subtitles_enabled": self._subtitles_startup.currentText() == "yes",
             "session_type": self._session_type.currentData() or "meeting",
             "capture_mic": self._cap_mic.currentText() == "yes",
@@ -865,6 +919,57 @@ class SettingsPanel(QWidget):
             QMessageBox.information(self, "Exported", f"Settings saved to {Path(path).name}")
         except Exception as e:
             QMessageBox.warning(self, "Export Failed", str(e))
+
+    def _on_check_update_clicked(self) -> None:
+        self._check_update_btn.setEnabled(False)
+        self._update_now_btn.setVisible(False)
+        self._update_status_label.setStyleSheet("color:#888888;font-size:11px;")
+        self._update_status_label.setText("Checking for updates…")
+
+        def _work() -> None:
+            import utils.updater as updater
+
+            fetched = updater.fetch_latest_release()
+            if fetched is None:
+                self._update_check_signals.finished.emit(
+                    None,
+                    "Could not check for updates. Check your connection and try again.",
+                )
+                return
+            release, now = fetched
+            check = updater.evaluate_check(
+                release, __version__, updater.load_state(), now
+            )
+            self._update_check_signals.finished.emit(check, "")
+
+        threading.Thread(target=_work, daemon=True).start()
+
+    def _on_update_check_done(self, check: Any, err: str) -> None:
+        self._check_update_btn.setEnabled(True)
+        if err:
+            self._latest_update_check = None
+            self._update_now_btn.setVisible(False)
+            self._update_status_label.setStyleSheet("color:#FF8888;font-size:11px;")
+            self._update_status_label.setText(err)
+            return
+        if check is not None and getattr(check, "update_available", False):
+            self._latest_update_check = check
+            self._update_status_label.setStyleSheet("color:#00FF88;font-size:11px;")
+            self._update_status_label.setText(f"Version {check.tag} is available.")
+            self._update_now_btn.setVisible(True)
+            return
+        self._latest_update_check = None
+        self._update_now_btn.setVisible(False)
+        self._update_status_label.setStyleSheet("color:#CCCCCC;font-size:11px;")
+        self._update_status_label.setText(f"You're up to date (v{__version__}).")
+
+    def _on_update_now_clicked(self) -> None:
+        if self._latest_update_check is None:
+            return
+        from ui.update_popup import UpdatePopup
+
+        popup = UpdatePopup(self._latest_update_check, locked=False, parent=self)
+        popup.exec()
 
 
 def run_api_self_test(api_key: str, on_done: Callable[[bool, str], None]) -> None:

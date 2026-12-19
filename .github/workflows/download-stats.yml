@@ -1,0 +1,47 @@
+name: Download Stats
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Checkout stats branch
+        run: |
+          git fetch origin stats || true
+          if git show-ref --verify --quiet refs/remotes/origin/stats; then
+            git worktree add stats-work origin/stats
+          else
+            git worktree add --orphan -b stats stats-work
+          fi
+
+      - name: Collect download stats
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STATS_DIR: stats-work
+        run: python scripts/collect_download_stats.py
+
+      - name: Commit and push stats
+        working-directory: stats-work
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add downloads.json SUMMARY.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(stats): update download snapshot $(date -u +%F)"
+            git push origin HEAD:stats
+          fi

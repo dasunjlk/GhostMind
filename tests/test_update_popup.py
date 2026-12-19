@@ -76,6 +76,14 @@ class TestGracePhase:
                  if b.text() == "Later"]
         assert later, "grace dialog must offer a Later button"
 
+    def test_grace_copy_is_friendly_no_countdown(self, qapp):
+        from PyQt6.QtWidgets import QLabel
+
+        popup = UpdatePopup(_check(locked=False), locked=False)
+        texts = " ".join(lbl.text() for lbl in popup.findChildren(QLabel))
+        assert "more day" not in texts.lower()
+        assert "A newer version is available" in texts
+
 
 class TestLockedPhase:
     def test_esc_and_close_blocked(self, qapp, spies):

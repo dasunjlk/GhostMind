@@ -304,3 +304,34 @@ class TestProviderDefaults:
     def test_trailing_slash_still_counts_as_default(self):
         models = _models_to_try("qwen/qwen3.8-27b", DEFAULT_BASE_URL + "/")
         assert len(models) > 1
+
+
+class TestQuizSheetMode:
+    @staticmethod
+    def _make_mcqs(n: int) -> str:
+        blocks = []
+        for i in range(1, n + 1):
+            blocks.append(f"{i}. Question {i}?\nA) Opt1\nB) Opt2\nC) Opt3")
+        return "\n\n".join(blocks)
+
+    def test_classify_quiz_sheet_vs_single_mcq(self):
+        assert _classify_screen_text(self._make_mcqs(1)) == "quiz_mcq"
+        assert _classify_screen_text(self._make_mcqs(2)) == "quiz_sheet"
+        assert _classify_screen_text(self._make_mcqs(7)) == "quiz_sheet"
+
+    def test_quiz_sheet_prompt_and_memory_scoping(self):
+        sheet = self._make_mcqs(7)
+        prompt = build_system_prompt("screen", sheet)
+        assert "Answer EVERY question on the screen" in prompt
+        assert "1. B) Option text" in prompt
+        assert "Answer from the current screen text only; ignore earlier conversation." in prompt
+
+        single_prompt = build_system_prompt("screen", self._make_mcqs(1))
+        assert "ignore earlier conversation" not in single_prompt
+
+    def test_token_budget_scales_with_mcq_count(self):
+        assert get_token_limit_for_context("screen", self._make_mcqs(2)) == 240
+        assert get_token_limit_for_context("screen", self._make_mcqs(7)) == 540
+        assert get_token_limit_for_context("screen", self._make_mcqs(20)) == 1320
+        assert get_token_limit_for_context("screen", self._make_mcqs(40)) == 2048
+
