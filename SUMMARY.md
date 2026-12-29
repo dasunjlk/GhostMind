@@ -1,4 +1,4 @@
-# GhostMind Download Stats (2026-12-28)
+# GhostMind Download Stats (2026-12-29)
 
 | Version | Asset | Total | Daily (1d) | Weekly (7d) | Monthly (30d) |
 |---|---|---:|---:|---:|---:|
@@ -13,10 +13,10 @@
 | v1.0.1 | SHA256SUMS.txt | 1 | +0 | +0 | +1 |
 | v1.0.2 | GhostMind-Portable-1.0.2.zip | 4 | +0 | +0 | +4 |
 | v1.0.2 | GhostMind-Setup-1.0.2.exe | 5 | +0 | +0 | +5 |
-| v1.0.2 | SHA256SUMS.txt | 2 | +1 | +1 | +2 |
+| v1.0.2 | SHA256SUMS.txt | 2 | +0 | +1 | +2 |
 | v1.1.0 | GhostMind-Portable-1.1.0.zip | 5 | +0 | +0 | +5 |
 | v1.1.0 | GhostMind-Setup-1.1.0.exe | 20 | +0 | +0 | +20 |
-| v1.1.0 | SHA256SUMS.txt | 5 | +1 | +1 | +5 |
+| v1.1.0 | SHA256SUMS.txt | 5 | +0 | +1 | +5 |
 | v1.2.0 | GhostMind-Portable-1.2.0.zip | 1 | +0 | +0 | +1 |
 | v1.2.0 | GhostMind-Setup-1.2.0.exe | 8 | +0 | +2 | +8 |
-| v1.2.0 | SHA256SUMS.txt | 6 | +2 | +4 | +6 |
+| v1.2.0 | SHA256SUMS.txt | 6 | +0 | +4 | +6 |
