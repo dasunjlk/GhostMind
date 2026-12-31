@@ -1,4 +1,4 @@
-# GhostMind Download Stats (2026-12-30)
+# GhostMind Download Stats (2026-12-31)
 
 | Version | Asset | Total | Daily (1d) | Weekly (7d) | Monthly (30d) |
 |---|---|---:|---:|---:|---:|
